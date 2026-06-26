@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>라온 카페 - 실시간 좌석 & 메뉴 예약 시스템</title>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- App Container -->
+    <div id="app-container">
+        
+        <!-- Header -->
+        <header id="main-header">
+            <div class="header-logo">
+                <i class="fa-solid fa-mug-hot logo-icon"></i>
+                <h1>CAFÉ LAON</h1>
+            </div>
+            <div class="header-controls">
+                <!-- 역할 전환 스위치 -->
+                <div class="role-switch-container">
+                    <span class="role-label">고객 모드</span>
+                    <label class="switch">
+                        <input type="checkbox" id="role-toggle-checkbox">
+                        <span class="slider round"></span>
+                    </label>
+                    <span class="role-label">관리자 모드</span>
+                </div>
+                <!-- 인증 상태 영역 -->
+                <div id="auth-status-area">
+                    <button id="btn-show-login" class="btn-secondary"><i class="fa-solid fa-user-lock"></i> 로그인 / 가입</button>
+                    <span id="user-info-display" class="hidden">
+                        <span id="txt-username">홍길동</span>님
+                        <button id="btn-logout" class="btn-text">로그아웃</button>
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main id="main-content">
+            
+            <!-- ================= CUSTOMER VIEW ================= -->
+            <section id="customer-view" class="view-section">
+                <!-- 1. 예약 조건 및 혼잡도 안내 -->
+                <div class="card booking-options-card">
+                    <h2 class="card-title"><i class="fa-regular fa-calendar-check"></i> 1. 방문 정보 입력</h2>
+                    <div class="booking-options-grid">
+                        <div class="input-group">
+                            <label for="booking-date">방문 날짜</label>
+                            <input type="date" id="booking-date" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="booking-time">방문 시간</label>
+                            <input type="time" id="booking-time" step="1800" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="booking-duration">이용 예정 시간</label>
+                            <select id="booking-duration">
+                                <option value="1">1시간</option>
+                                <option value="2" selected>2시간</option>
+                                <option value="3">3시간</option>
+                                <option value="4">4시간</option>
+                            </select>
+                        </div>
+                        <div class="congestion-indicator-box">
+                            <span class="indicator-label">예상 혼잡도</span>
+                            <div id="congestion-badge" class="badge badge-normal">보통</div>
+                            <small id="congestion-description" class="sub-text">여유롭게 이용하실 수 있습니다.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 실시간 좌석 선택 -->
+                <div class="card seat-selection-card">
+                    <div class="card-header-flex">
+                        <h2 class="card-title"><i class="fa-solid fa-chair"></i> 2. 실시간 좌석 선택</h2>
+                        <!-- 상태 범례 -->
+                        <div class="seat-legend">
+                            <span class="legend-item"><span class="legend-color available"></span>사용 가능</span>
+                            <span class="legend-item"><span class="legend-color selected"></span>선택함</span>
+                            <span class="legend-item"><span class="legend-color reserved"></span>예약 완료</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 검수용 충돌 시뮬레이터 툴바 -->
+                    <div class="collision-simulator-toolbar">
+                        <span class="sim-label"><i class="fa-solid fa-triangle-exclamation"></i> 동시 예약 예외 시뮬레이터:</span>
+                        <button id="btn-trigger-collision" class="btn-warning btn-sm" disabled>
+                            선택한 좌석 강제 충돌 상황 설정 (다른 유저가 결제 선점)
+                        </button>
+                        <span id="sim-status" class="sim-status-text">좌석을 먼저 선택해 주세요.</span>
+                    </div>
+
+                    <!-- 좌석 도면 컨테이너 -->
+                    <div id="cafe-floorplan-container">
+                        <!-- 층별 탭 -->
+                        <div class="floor-tabs">
+                            <button class="floor-tab active" data-floor="1">1층 (창가 및 라운지)</button>
+                            <button class="floor-tab" data-floor="2">2층 (스터디 & 콘센트석)</button>
+                        </div>
+
+                        <!-- 1층 도면 -->
+                        <div id="floor-layout-1" class="floor-layout active">
+                            <div class="zone-container window-zone">
+                                <span class="zone-label">1층 창가 구역 (Window Zone)</span>
+                                <div class="seats-grid" id="seats-f1-window">
+                                    <!-- Dynamic Seats -->
+                                </div>
+                            </div>
+                            <div class="zone-container lounge-zone">
+                                <span class="zone-label">1층 라운지 구역 (Lounge Zone)</span>
+                                <div class="seats-grid" id="seats-f1-lounge">
+                                    <!-- Dynamic Seats -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2층 도면 -->
+                        <div id="floor-layout-2" class="floor-layout">
+                            <div class="zone-container plug-zone">
+                                <span class="zone-label">2층 콘센트 구역 (Power Outlet Zone)</span>
+                                <div class="seats-grid" id="seats-f2-plug">
+                                    <!-- Dynamic Seats -->
+                                </div>
+                            </div>
+                            <div class="zone-container study-zone">
+                                <span class="zone-label">2층 포커스 스터디 존 (Focus Study Zone)</span>
+                                <div class="seats-grid" id="seats-f2-study">
+                                    <!-- Dynamic Seats -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="selected-seat-summary" id="selected-seat-summary-box">
+                        선택된 좌석: <strong id="selected-seat-number">없음</strong>
+                    </div>
+                </div>
+
+                <!-- 3. 메뉴 사전 주문 및 장바구니 -->
+                <div class="card menu-ordering-card">
+                    <h2 class="card-title"><i class="fa-solid fa-mug-hot"></i> 3. 메뉴 사전 주문 (선택)</h2>
+                    
+                    <div class="menu-ordering-layout">
+                        <!-- 메뉴판 카테고리 & 리스트 -->
+                        <div class="menu-catalog-container">
+                            <div class="menu-categories" id="menu-categories-tabs">
+                                <button class="category-tab active" data-category="coffee">커피</button>
+                                <button class="category-tab" data-category="beverage">음료/에이드</button>
+                                <button class="category-tab" data-category="dessert">디저트</button>
+                            </div>
+                            <div class="menu-items-grid" id="menu-items-container">
+                                <!-- Dynamic Menu Items -->
+                            </div>
+                        </div>
+
+                        <!-- 장바구니 -->
+                        <div class="shopping-cart-container" id="shopping-cart">
+                            <h3><i class="fa-solid fa-cart-shopping"></i> 장바구니</h3>
+                            <div class="cart-items-list" id="cart-items-list">
+                                <p class="empty-cart-message">선택된 메뉴가 없습니다.</p>
+                            </div>
+                            <div class="cart-summary">
+                                <div class="summary-row">
+                                    <span>주문 수량</span>
+                                    <span id="cart-total-qty">0개</span>
+                                </div>
+                                <div class="summary-row total-row">
+                                    <span>총 주문 금액</span>
+                                    <span id="cart-total-price">0원</span>
+                                </div>
+                                <button id="btn-proceed-payment" class="btn-primary btn-block" disabled>
+                                    <i class="fa-solid fa-credit-card"></i> 예약 및 결제하기
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= ADMIN VIEW ================= -->
+            <section id="admin-view" class="view-section hidden">
+                <div class="admin-grid">
+                    <!-- 대시보드 요약 지표 -->
+                    <div class="card admin-summary-card full-width">
+                        <h2 class="card-title"><i class="fa-solid fa-chart-line"></i> 매장 현황 요약</h2>
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <span class="stat-title">전체 좌석 예약률</span>
+                                <span class="stat-value" id="stat-occupancy-rate">0%</span>
+                                <span class="stat-sub" id="stat-occupancy-count">0 / 24석 사용 중</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-title">오늘 누적 예약 건수</span>
+                                <span class="stat-value" id="stat-today-bookings">0건</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-title">총 사전 주문 매출</span>
+                                <span class="stat-value text-accent" id="stat-total-revenue">0원</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 좌석 실시간 모니터 & 제어 -->
+                    <div class="card admin-seats-control-card">
+                        <h2 class="card-title"><i class="fa-solid fa-network-wired"></i> 실시간 좌석 상태 제어</h2>
+                        <div class="admin-seats-list" id="admin-seats-list-container">
+                            <!-- Dynamic Seats for Admin -->
+                        </div>
+                    </div>
+
+                    <!-- 예약 및 주문 주문 피드 -->
+                    <div class="card admin-bookings-card">
+                        <h2 class="card-title"><i class="fa-solid fa-list-check"></i> 들어온 실시간 예약 내역</h2>
+                        <div class="table-container">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>예약번호</th>
+                                        <th>예약자 정보</th>
+                                        <th>선택 좌석</th>
+                                        <th>주문 메뉴</th>
+                                        <th>결제금액</th>
+                                        <th>상태</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-bookings-table-body">
+                                    <!-- Dynamic Table Rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- ================= MODALS ================= -->
+
+        <!-- 1. 로그인 / 회원가입 모달 -->
+        <div id="login-modal" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-auth-title">로그인 및 본인 인증</h3>
+                    <button class="btn-close-modal" id="btn-close-login-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <!-- Auth Switcher -->
+                    <div class="auth-tabs">
+                        <button class="auth-tab active" id="tab-login-btn">로그인</button>
+                        <button class="auth-tab" id="tab-register-btn">회원가입</button>
+                    </div>
+
+                    <!-- 로그인 폼 -->
+                    <form id="form-login" class="auth-form">
+                        <div class="input-group">
+                            <label for="login-id">아이디</label>
+                            <input type="text" id="login-id" placeholder="아이디를 입력하세요" required autocomplete="username">
+                        </div>
+                        <div class="input-group">
+                            <label for="login-pw">비밀번호</label>
+                            <input type="password" id="login-pw" placeholder="비밀번호를 입력하세요" required autocomplete="current-password">
+                        </div>
+                        <button type="submit" class="btn-primary btn-block">로그인</button>
+                    </form>
+
+                    <!-- 회원가입 폼 (휴대폰 번호 인증 포함) -->
+                    <form id="form-register" class="auth-form hidden">
+                        <div class="input-group">
+                            <label for="reg-id">아이디</label>
+                            <input type="text" id="reg-id" placeholder="사용할 아이디 입력" required autocomplete="username">
+                        </div>
+                        <div class="input-group">
+                            <label for="reg-pw">비밀번호</label>
+                            <input type="password" id="reg-pw" placeholder="사용할 비밀번호 입력" required autocomplete="new-password">
+                        </div>
+                        <div class="input-group">
+                            <label for="reg-name">이름</label>
+                            <input type="text" id="reg-name" placeholder="이름을 입력하세요" required>
+                        </div>
+                        <div class="input-group phone-auth-group">
+                            <label for="reg-phone">휴대폰 번호 (인증 필요)</label>
+                            <div class="input-button-row">
+                                <input type="tel" id="reg-phone" placeholder="010-XXXX-XXXX" required>
+                                <button type="button" id="btn-send-auth-code" class="btn-secondary">인증요청</button>
+                            </div>
+                        </div>
+                        <!-- 인증번호 확인 필드 -->
+                        <div class="input-group hidden" id="auth-code-input-group">
+                            <label for="reg-auth-code">인증번호 입력</label>
+                            <div class="input-button-row">
+                                <input type="text" id="reg-auth-code" placeholder="6자리 번호 입력">
+                                <button type="button" id="btn-verify-auth-code" class="btn-primary">인증확인</button>
+                            </div>
+                            <span class="auth-success-msg hidden" id="auth-success-msg">휴대폰 인증이 완료되었습니다.</span>
+                        </div>
+                        <button type="submit" id="btn-register-submit" class="btn-primary btn-block" disabled>회원가입</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 메뉴 상세 옵션 모달 -->
+        <div id="menu-option-modal" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="option-modal-title">메뉴 옵션 선택</h3>
+                    <button class="btn-close-modal" id="btn-close-option-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="menu-modal-info">
+                        <img id="option-modal-img" src="" alt="Menu Image" class="menu-modal-thumb hidden">
+                        <div>
+                            <h4 id="option-modal-name">아메리카노</h4>
+                            <p id="option-modal-base-price">4,500원</p>
+                        </div>
+                    </div>
+
+                    <form id="form-menu-options">
+                        <!-- 온도 옵션 (핫 / 아이스) -->
+                        <div class="option-section" id="option-sec-temp">
+                            <span class="option-label">온도</span>
+                            <div class="option-selector-row">
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-temp" value="HOT" checked>
+                                    <span>HOT</span>
+                                </label>
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-temp" value="ICE">
+                                    <span>ICE</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 사이즈 옵션 -->
+                        <div class="option-section" id="option-sec-size">
+                            <span class="option-label">사이즈</span>
+                            <div class="option-selector-row">
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-size" value="Regular" data-add-price="0" checked>
+                                    <span>레귤러 (+0원)</span>
+                                </label>
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-size" value="Large" data-add-price="500">
+                                    <span>라지 (+500원)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 추가 옵션 (샷 추가 등) -->
+                        <div class="option-section" id="option-sec-extra">
+                            <span class="option-label">샷 추가</span>
+                            <div class="option-selector-row">
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-shot" value="Normal" data-add-price="0" checked>
+                                    <span>기본 (+0원)</span>
+                                </label>
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-shot" value="1 Shot" data-add-price="500">
+                                    <span>1 샷 추가 (+500원)</span>
+                                </label>
+                                <label class="option-chip">
+                                    <input type="radio" name="menu-shot" value="2 Shots" data-add-price="1000">
+                                    <span>2 샷 추가 (+1000원)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="option-section quantity-section">
+                            <span class="option-label">수량</span>
+                            <div class="quantity-controller">
+                                <button type="button" class="btn-qty-minus">-</button>
+                                <input type="number" id="option-qty" value="1" min="1" readonly>
+                                <button type="button" class="btn-qty-plus">+</button>
+                            </div>
+                        </div>
+
+                        <div class="modal-action-row">
+                            <div class="option-total-display">
+                                총액: <strong id="option-total-price">0원</strong>
+                            </div>
+                            <button type="button" id="btn-add-to-cart" class="btn-primary">장바구니 담기</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 가상 결제 모달 -->
+        <div id="payment-modal" class="modal-overlay hidden">
+            <div class="modal-content payment-modal-content">
+                <div class="modal-header">
+                    <h3>가상 결제 시스템</h3>
+                    <button class="btn-close-modal" id="btn-close-payment-modal">&times;</button>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="payment-desc">선택하신 예약을 진행하고 결제를 완료해 주세요.</p>
+                    
+                    <div class="payment-summary-box">
+                        <div class="pay-row">
+                            <span>예약 좌석:</span>
+                            <strong id="pay-seat-info">1층 창가석 A-1</strong>
+                        </div>
+                        <div class="pay-row">
+                            <span>방문 일정:</span>
+                            <span id="pay-time-info">2026-06-21 14:00 (2시간)</span>
+                        </div>
+                        <div class="pay-row">
+                            <span>주문 금액:</span>
+                            <strong id="pay-amount-info" class="text-accent">9,500원</strong>
+                        </div>
+                    </div>
+
+                    <div class="payment-methods">
+                        <span class="payment-method-title">결제 수단 선택</span>
+                        <div class="method-grid">
+                            <button class="btn-payment-method active" data-method="kakaopay">
+                                <i class="fa-solid fa-comment-dollar kakaopay-icon"></i> 카카오페이
+                            </button>
+                            <button class="btn-payment-method" data-method="card">
+                                <i class="fa-solid fa-credit-card"></i> 신용/체크카드
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 결제 진행 버튼 -->
+                    <button id="btn-confirm-payment" class="btn-primary btn-block btn-lg mt-20">
+                        <span id="btn-pay-text">결제 승인하기</span>
+                        <div id="pay-loader" class="loader hidden"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. 결제 완료 영수증 모달 -->
+        <div id="receipt-modal" class="modal-overlay hidden">
+            <div class="modal-content receipt-modal-content">
+                <div class="receipt-paper">
+                    <div class="receipt-header">
+                        <i class="fa-solid fa-circle-check success-icon"></i>
+                        <h2>예약 확정 영수증</h2>
+                        <p class="receipt-number">예약번호: <span id="receipt-no">20260620-0001</span></p>
+                    </div>
+                    
+                    <div class="receipt-divider"></div>
+                    
+                    <div class="receipt-body">
+                        <div class="receipt-section">
+                            <h4><i class="fa-regular fa-clock"></i> 예약 일정</h4>
+                            <p><strong>방문일:</strong> <span id="receipt-date">2026-06-20</span></p>
+                            <p><strong>시간:</strong> <span id="receipt-time">21:30 ~ 23:30 (2시간)</span></p>
+                        </div>
+
+                        <div class="receipt-section">
+                            <h4><i class="fa-solid fa-chair"></i> 확보된 좌석</h4>
+                            <p class="highlight-text" id="receipt-seat">1층 창가석 A-1</p>
+                        </div>
+
+                        <div class="receipt-section" id="receipt-menu-section">
+                            <h4><i class="fa-solid fa-utensils"></i> 사전 주문 메뉴</h4>
+                            <ul class="receipt-menu-list" id="receipt-menu-list">
+                                <!-- Dynamic Menu Items -->
+                            </ul>
+                        </div>
+                        
+                        <div class="receipt-divider"></div>
+                        
+                        <div class="receipt-total">
+                            <span>총 결제금액</span>
+                            <strong id="receipt-total-price">12,500원</strong>
+                        </div>
+                        
+                        <div class="receipt-footer">
+                            <p>방문 시 카운터에 예약번호 혹은 이 영수증을 보여주세요.</p>
+                            <p class="footer-brand">CAFÉ LAON</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-actions-row">
+                    <button id="btn-close-receipt" class="btn-primary btn-block">확인 (닫기)</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script Entry -->
+    <script src="app.js"></script>
+</body>
+</html>
